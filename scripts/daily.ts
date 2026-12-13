@@ -30,7 +30,7 @@ import { fetchCryptoFearGreed } from "../lib/trading/fear-greed";
 import { fetchCryptoGlobal } from "../lib/trading/coingecko";
 import { generateTradingCommentary } from "../lib/ai/trading-commentary";
 import type { TradingSection } from "../lib/ai/pipeline";
-import { todayKey } from "../lib/utils";
+import { reportDate } from "../lib/utils";
 
 const OUTPUT_DIR = "daily_reports";
 
@@ -262,11 +262,11 @@ async function runTrading(): Promise<TradingSection | null> {
 }
 
 async function main() {
+  const date = reportDate(process.env.REPORT_DATE || undefined);
   // Fail fast on misconfigured backend before we spend 30s fetching
   // 500+ articles only to discover the LLM has no credentials.
   validateBackendCredentials();
 
-  const date = todayKey();
   console.log(`[daily] ${date} — fetching sources…\n`);
   const articles = await fetchAll();
   console.log(`\n[daily] total articles: ${articles.length}`);
