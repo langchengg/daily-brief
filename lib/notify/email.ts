@@ -1,6 +1,8 @@
 import nodemailer from "nodemailer";
 import type { DailyReport } from "../ai/pipeline";
 
+export class EmailNotAcceptedError extends Error {}
+
 /**
  * Send the daily report as an HTML email via SMTP (Gmail / QQ / 163 etc.).
  *
@@ -11,6 +13,7 @@ export async function sendEmail(
   report: DailyReport,
   date: string,
   htmlContent: string,
+  requireSmtp = false,
 ): Promise<void> {
   const host = process.env.SMTP_HOST;
   const port = Number(process.env.SMTP_PORT || "465");
@@ -18,7 +21,7 @@ export async function sendEmail(
   const pass = process.env.SMTP_PASS;
   const to = process.env.NOTIFY_EMAIL_TO;
 
-  if (!host && !user && !pass && !to) {
+  if (!host && !user && !pass && !to && !requireSmtp) {
     console.log("[notify:email] skipped — email notifications are not configured");
     return;
   }
@@ -27,10 +30,10 @@ export async function sendEmail(
     .filter(([, value]) => !value)
     .map(([name]) => name);
   if (missing.length) {
-    throw new Error(`Email configuration incomplete: missing ${missing.join(", ")}`);
+    throw new EmailNotAcceptedError(`Email configuration incomplete: missing ${missing.join(", ")}`);
   }
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("SMTP_PORT must be an integer between 1 and 65535");
+    throw new EmailNotAcceptedError("SMTP_PORT must be an integer between 1 and 65535");
   }
 
   const transporter = nodemailer.createTransport({
@@ -67,7 +70,7 @@ export async function sendEmail(
   <p style="margin:24px 0 0;font-size:12px;color:#a1a1aa;">完整报告见附件 HTML 文件，或在电脑上查看。</p>
 </div>`;
 
-  await transporter.sendMail({
+  const result = await transporter.sendMail({
     from: `"每日简报" <${user}>`,
     to,
     subject: `每日简报 · ${date}`,
@@ -79,7 +82,22 @@ export async function sendEmail(
         contentType: "text/html",
       },
     ],
-  });
+  }).catch((err: unknown) => {
+    const code = typeof err === "object" && err !== null && "code" in err ? err.code : "";
+    // Authentication or DNS failure cannot have reached the SMTP DATA stage.
+    if (code === "EAUTH" || code === "EDNS") {
+      throw new EmailNotAcceptedError(`SMTP was not accepted (${code})`);
+    }
+    throw new Error("SMTP outcome is uncertain; do not resend without checking");
+  }).finally(() => transporter.close());
 
-  console.log(`[notify:email] sent to ${to}`);
+  const accepted = result.accepted?.length ?? 0;
+  const rejected = result.rejected?.length ?? 0;
+  if (accepted === 0 && rejected > 0) {
+    throw new EmailNotAcceptedError("SMTP rejected all recipients");
+  }
+  if (accepted === 0 || rejected > 0) {
+    throw new Error("SMTP outcome is incomplete; do not resend without checking");
+  }
+  console.log(`[notify:email] accepted by SMTP date=${date} recipients=${accepted}`);
 }
