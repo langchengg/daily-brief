@@ -12,11 +12,13 @@ import "../scripts/_env";
 import fs from "node:fs";
 import path from "node:path";
 import { sendNotifications } from "../lib/notify/index";
+import { EmailNotAcceptedError, sendEmail } from "../lib/notify/email";
 import type { DailyReport } from "../lib/ai/pipeline";
-import { todayKey } from "../lib/utils";
+import { reportDate } from "../lib/utils";
 
-const date = process.argv[2] || todayKey();
-const dateDir = path.join("daily_reports", date);
+const date = reportDate(process.argv[2] || process.env.REPORT_DATE || undefined);
+const ciEmail = process.argv[3] === "--ci-email";
+const dateDir = path.join(ciEmail && process.env.REPORT_ROOT || "daily_reports", date);
 const jsonPath = path.join(dateDir, `${date}.json`);
 const htmlPath = path.join(dateDir, `${date}.html`);
 
@@ -29,9 +31,9 @@ const report: DailyReport = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
 const htmlContent = fs.readFileSync(htmlPath, "utf8");
 
 console.log(`[notify] sending notifications for ${date}…`);
-sendNotifications(report, date, htmlContent)
+(ciEmail ? sendEmail(report, date, htmlContent, true) : sendNotifications(report, date, htmlContent))
   .then(() => console.log("[notify] done."))
   .catch((e) => {
-    console.error("[notify] FAILED:", e);
-    process.exit(1);
+    console.error("[notify] FAILED:", e instanceof Error ? e.message : "Unknown notification error");
+    process.exit(ciEmail && e instanceof EmailNotAcceptedError ? 3 : 1);
   });

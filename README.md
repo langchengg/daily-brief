@@ -159,7 +159,9 @@ crontab -e
 | Secrets | `NOTIFY_EMAIL_TO` | 收件邮箱；也支持放在 Variables |
 | Variables | `REPORT_TZ` | 可选，生成与发送使用相同的时区 |
 
-工作流在发布日报后执行 `npm run notify`。邮件配置全部为空时跳过发送；配置不完整或发送失败时，通知步骤会失败，已发布的日报仍然保留。
+GitHub Actions 使用 `Europe/London` 每天 08:00 调度（含周末，会随夏令时切换），启动后沿用同一个报告日期。工作流在归档日报后通过 SMTP 发送；`gh-pages` 中每日报告旁的 `email-status.txt` 只记录状态，不含收件地址或凭证。
+
+已记录 SMTP 接收的日期会跳过生成和发送。明确未被 SMTP 接收时，可以通过 **Run workflow → report_date** 使用已有报告重试，不调用 LLM。没有发送记录的旧报告，或 SMTP 状态停在 `sending` 的报告，不自动重发；先核对原运行的邮件日志或邮箱，再处理该日期的状态。此次修复不负责更改仓库的 Pages 发布源。
 本地 `.env.local` 或 Codex 云环境的设置不会自动同步到 GitHub Actions。
 
 ### 方式 B：本地 macOS / Linux
