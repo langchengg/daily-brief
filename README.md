@@ -144,9 +144,9 @@ crontab -e
 0 8 * * * cd /opt/daily-brief && npm run daily && npm run notify >> /opt/daily-brief/logs/cron.log 2>&1
 ```
 
-### GitHub Actions 邮件配置
+### 可选的手动邮件配置
 
-在仓库 **Settings → Secrets and variables → Actions** 中配置：
+GitHub Actions 的分析配置继续使用仓库的 `LLM_BACKEND` 和 `DEEPSEEK_API_KEY`。如需本人手动发送邮件，可在本地 `.env.local` 配置相同名称；不要把凭证提交到仓库。旧 GitHub SMTP 设置不会被每日工作流调用。
 
 | 标签页 | 名称 | 示例 / 说明 |
 |---|---|---|
@@ -159,7 +159,7 @@ crontab -e
 | Secrets | `NOTIFY_EMAIL_TO` | 收件邮箱；也支持放在 Variables |
 | Variables | `REPORT_TZ` | 可选，生成与发送使用相同的时区 |
 
-工作流在发布日报后执行 `npm run notify`。邮件配置全部为空时跳过发送；配置不完整或发送失败时，通知步骤会失败，已发布的日报仍然保留。
+GitHub Actions 每天伦敦时间 08:00（含周末，随夏令时切换）生成并归档日报，已归档的同日报告不再生成。云端工作流不会执行 `npm run notify`，也不会读取 SMTP 凭证。上面的 SMTP 配置仅用于用户自行使用独立通知命令。
 本地 `.env.local` 或 Codex 云环境的设置不会自动同步到 GitHub Actions。
 
 ### 方式 B：本地 macOS / Linux
